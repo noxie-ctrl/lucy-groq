@@ -89,6 +89,8 @@ CREATE TABLE IF NOT EXISTS user_profiles (
     relationship_score INT DEFAULT 0,
     preferred_language TEXT,
     response_style TEXT,
+    voice_enabled BOOLEAN DEFAULT FALSE,
+    voice_name TEXT DEFAULT 'en-IN-NeerjaNeural',
     PRIMARY KEY (guild_id, user_id)
 );
 
@@ -129,6 +131,8 @@ ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS username TEXT;
 ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS preferred_language TEXT;
 ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS response_style TEXT;
 ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS relationship_score INT DEFAULT 0;
+ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS voice_enabled BOOLEAN DEFAULT FALSE;
+ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS voice_name TEXT DEFAULT 'en-IN-NeerjaNeural';
 ALTER TABLE guild_settings ADD COLUMN IF NOT EXISTS vent_channel_id BIGINT;
 """
 
@@ -349,6 +353,21 @@ async def set_user_preference(guild_id: int, user_id: int, *, preferred_language
     vals = [updates[c] for c in cols]
     async with pool.acquire() as conn:
         await conn.execute(f"UPDATE user_profiles SET {set_clause} WHERE guild_id=$1 AND user_id=$2", guild_id, user_id, *vals)
+
+
+async def set_user_voice(guild_id: int, user_id: int, enabled: bool, voice_name: str | None = None):
+    pool = _require_pool()
+    async with pool.acquire() as conn:
+        if voice_name:
+            await conn.execute(
+                "UPDATE user_profiles SET voice_enabled=$3, voice_name=$4 WHERE guild_id=$1 AND user_id=$2",
+                guild_id, user_id, enabled, voice_name,
+            )
+        else:
+            await conn.execute(
+                "UPDATE user_profiles SET voice_enabled=$3 WHERE guild_id=$1 AND user_id=$2",
+                guild_id, user_id, enabled,
+            )
 
 
 async def update_profile_notes(guild_id: int, user_id: int, notes: str):

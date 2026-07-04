@@ -66,9 +66,12 @@ class Preferences(commands.Cog):
 
         score = profile.get("relationship_score", 0)
         tier = db.relationship_label(score)
+        voice_on = profile.get("voice_enabled", False)
+        voice_name = profile.get("voice_name", "en-IN-NeerjaNeural")
         embed = discord.Embed(title=f"What I've got on {interaction.user.display_name}", color=discord.Color.blurple())
         embed.add_field(name="Messages seen", value=str(profile.get("message_count", 0)), inline=True)
         embed.add_field(name="Relationship", value=f"{tier} ({score} pts)", inline=True)
+        embed.add_field(name="Voice", value=f"{'ON 🔊' if voice_on else 'OFF'} ({voice_name})", inline=True)
         embed.add_field(name="Preferred language", value=profile.get("preferred_language") or "not set", inline=True)
         embed.add_field(name="Response style", value=profile.get("response_style") or "not set", inline=True)
         embed.add_field(name="Notes", value=profile.get("notes") or "(nothing noted yet)", inline=False)

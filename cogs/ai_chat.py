@@ -280,16 +280,41 @@ class AIChat(commands.Cog):
 
         await db.add_chat_message(guild.id, message.channel.id, None, None, "assistant", reply)
 
-        # human-like send: small typing delay proportional to length
+        # human-like typing delay
         delay = min(1.8, max(0.3, len(reply) / 180))
         await asyncio.sleep(delay * random.uniform(0.7, 1.3))
 
+        # voice reply?
+        voice_file = None
+        voice_enabled = profile.get("voice_enabled", False)
+        voice_name = profile.get("voice_name") or "en-IN-NeerjaNeural"
+        if voice_enabled and reply:
+            try:
+                from utils import tts as tts_mod
+                import os
+                voice_path = await tts_mod.synthesize(reply, voice=voice_name)
+                if voice_path:
+                    voice_file = discord.File(voice_path, filename="lucy.mp3")
+                    # schedule cleanup
+                    async def _cleanup(p):
+                        await asyncio.sleep(10)
+                        try: os.remove(p)
+                        except: pass
+                    asyncio.create_task(_cleanup(voice_path))
+            except Exception:
+                logger.exception("TTS failed")
+
         sent = None
-        for i in range(0, len(reply), 2000):
-            sent = await message.channel.send(
-                reply[i:i+2000],
-                allowed_mentions=discord.AllowedMentions.none()
-            )
+        # send first chunk with voice file if we have one
+        chunks = [reply[i:i+2000] for i in range(0, len(reply), 2000)] or [""]
+        for idx, chunk in enumerate(chunks):
+            kwargs = {"content": chunk or None, "allowed_mentions": discord.AllowedMentions.none()}
+            if idx == 0 and voice_file:
+                kwargs["file"] = voice_file
+            sent = await message.channel.send(**kwargs)
+            # only attach file once
+            voice_file = None
+
         if sent:
             self._recent_replies[sent.id] = (author.id, guild.id, message.channel.id, reply[:200])
             for emoji in FEEDBACK_EMOJI:

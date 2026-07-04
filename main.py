@@ -1,12 +1,6 @@
 """
 main.py
-
-Entry point for Lucy. Changes in this version:
-  - Initializes the asyncpg Postgres pool (Railway) instead of aiosqlite,
-    and closes it cleanly on shutdown.
-  - Loads two new cogs: games (mini-games) and news (real headlines).
-  - Everything else (owner_id wiring, slash sync, prefix commands) is
-    unchanged from before.
+Entry point for Lucy - v4 Groq
 """
 
 import os
@@ -28,8 +22,14 @@ logging.basicConfig(
 logger = logging.getLogger("lucy.main")
 
 INTENTS = discord.Intents.default()
-INTENTS.message_content = True
-INTENTS.members = True
+# Privileged intents - MUST match what's enabled in discord.com/developers/applications
+# If you get PrivilegedIntentsRequired crash, set these to 0 in Railway env
+# to boot, then enable the toggles in the portal, then flip back to 1.
+INTENTS.message_content = os.getenv("ENABLE_MESSAGE_CONTENT", "0") == "1"
+INTENTS.members = os.getenv("ENABLE_MEMBERS_INTENT", "0") == "1"
+
+if not INTENTS.message_content:
+    logger.warning("Message Content Intent is OFF - Lucy can't read chat messages! Enable it in the Discord Developer Portal, then set ENABLE_MESSAGE_CONTENT=1")
 
 COGS = [
     "cogs.moderation",
@@ -40,6 +40,7 @@ COGS = [
     "cogs.news",
     "cogs.preferences",
     "cogs.serverlog",
+    "cogs.voice",
 ]
 
 
@@ -62,8 +63,6 @@ class Lucy(commands.Bot):
         if owner_id:
             self.owner_id = int(owner_id)
             logger.info("Owner ID set to %s", self.owner_id)
-        else:
-            logger.warning("OWNER_ID not set — owner-specific persona won't activate.")
 
         synced = await self.tree.sync()
         logger.info("Synced %d slash commands.", len(synced))
@@ -77,7 +76,6 @@ async def main():
     token = os.getenv("DISCORD_TOKEN", "").strip()
     if not token:
         raise RuntimeError("DISCORD_TOKEN is not set.")
-
     bot = Lucy()
     async with bot:
         await bot.start(token)
